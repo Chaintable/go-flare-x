@@ -25,8 +25,6 @@ import (
 
 	ptypes "github.com/Chaintable/pipeline/types"
 	corethlog "github.com/ava-labs/avalanchego/graft/coreth/plugin/evm/log"
-	evmprometheus "github.com/ava-labs/avalanchego/vms/evm/metrics/prometheus"
-	ethmetrics "github.com/ava-labs/libevm/metrics"
 )
 
 // pipelineConfig holds the options of the Chaintable pipeline tracer, which
@@ -37,8 +35,6 @@ type pipelineConfig struct {
 }
 
 var _ saexec.Tracer = (*pipelineTracer)(nil)
-
-const libevmMetricsPrefix = "eth"
 
 // pipelineTracer adapts the pipeline's live tracer, which coreth drives from
 // its core.BlockChain, to the SAE [saexec.Executor].
@@ -79,10 +75,9 @@ func newPipelineTracer(
 	}
 
 	// The pipeline's metrics, e.g. pipeline/block_time, are recorded in
-	// libevm's global registry, which coreth exports under the same prefix.
-	if err := snowCtx.Metrics.Register(libevmMetricsPrefix, evmprometheus.NewGatherer(ethmetrics.DefaultRegistry)); err != nil {
-		return nil, fmt.Errorf("registering libevm metrics: %w", err)
-	}
+	// libevm's global registry. [sae.NewVM] registers that registry on
+	// snowCtx.Metrics under the "eth" prefix, so registering it here too
+	// would fail with "prefix could create overlapping namespaces".
 
 	t, err := tracer.NewPipelineTracer(cfg)
 	if err != nil {
